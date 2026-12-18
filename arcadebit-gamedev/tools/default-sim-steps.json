@@ -1,0 +1,11 @@
+[
+  ["wait", 4000],
+  ["shot", 0, "1_title"],
+  ["key", 0, "Space"],
+  ["wait", 1500],
+  ["shot", 0, "2_after_A"],
+  ["hold", 0, "ArrowRight", 600],
+  ["hold", 0, "ArrowDown", 400],
+  ["wait", 3000],
+  ["shot", 0, "3_play"]
+]

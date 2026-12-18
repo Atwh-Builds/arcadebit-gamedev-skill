@@ -1,0 +1,180 @@
+# Reusable build + test workflow for ARCADE:BIT games (micro:bit V2, MakeCode Arcade).
+# A game repo calls it from .github/workflows/build.yml:
+#
+#   on: [push, workflow_dispatch]
+#   jobs:
+#     arcadebit:
+#       uses: Atwh-Builds/arcadebit-gamedev-skill/.github/workflows/arcadebit-build.yml@main
+#
+# What it does (see arcadebit-gamedev/reference/toolchain.md and testing.md):
+#   1. installs the pinned toolchain (cached between runs)
+#   2. checks hw/arcadebit against tools/hw-arcadebit.sha256 and the pxt.json dependencies
+#   3. npx pxt install + npm run build (pxt build --cloud) -> *-ARCADEBIT.hex
+#   4. runs every tests/*.js as: node tests/x.js <game dir> <typescript.js>
+#   5. simulator build (tools/simbuild.sh, adds tests/sim-hooks.ts if present) and a headless run
+#      (tools/simrun.js) with tests/sim-steps.json (or tools/default-sim-steps.json);
+#      screenshots are cropped to the 160x120 game screen (2x = 320x240)
+#   6. uploads artifacts "hex" and "screenshots" (cropped PNGs, full pages, sim log)
+name: ARCADE:BIT build and test
+
+on:
+  workflow_call:
+    inputs:
+      project-dir:
+        description: Folder of the MakeCode project inside the game repo
+        type: string
+        default: "."
+      skill-ref:
+        description: Branch/tag of arcadebit-gamedev-skill to take the tools from
+        type: string
+        default: main
+      sim:
+        description: Run the headless simulator and take screenshots
+        type: boolean
+        default: true
+
+env:
+  PXT_VERSION: 0.5.1
+  PXT_CORE_VERSION: 13.2.1
+  PXT_ARCADE_VERSION: 4.2.1
+  PUPPETEER_VERSION: 23.11.1
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the game
+        uses: actions/checkout@v4
+        with:
+          path: game
+
+      - name: Check out the skill tools
+        uses: actions/checkout@v4
+        with:
+          repository: Atwh-Builds/arcadebit-gamedev-skill
+          ref: ${{ inputs.skill-ref }}
+          path: skill
+
+      - name: Paths
+        run: |
+          echo "GAME=$GITHUB_WORKSPACE/game/${{ inputs.project-dir }}" >> "$GITHUB_ENV"
+          echo "TOOLS=$GITHUB_WORKSPACE/skill/arcadebit-gamedev/tools" >> "$GITHUB_ENV"
+          echo "TC=$HOME/arcadebit-toolchain" >> "$GITHUB_ENV"
+          echo "OUT=$GITHUB_WORKSPACE/out" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Cache the toolchain
+        id: tccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/arcadebit-toolchain/node_modules
+            ~/.cache/puppeteer
+          key: arcadebit-tc-${{ runner.os }}-pxt${{ env.PXT_VERSION }}-core${{ env.PXT_CORE_VERSION }}-arcade${{ env.PXT_ARCADE_VERSION }}-pptr${{ env.PUPPETEER_VERSION }}
+
+      - name: Install the pinned toolchain
+        id: toolchain
+        run: |
+          mkdir -p "$TC" && cd "$TC"
+          if [ ! -x node_modules/.bin/pxt ]; then
+            npm init -y >/dev/null
+            npm install --no-audit --no-fund \
+              pxt@$PXT_VERSION pxt-core@$PXT_CORE_VERSION pxt-arcade@$PXT_ARCADE_VERSION puppeteer@$PUPPETEER_VERSION
+          fi
+          for p in pxt pxt-core pxt-arcade puppeteer; do
+            node -p "'$p ' + require('./node_modules/$p/package.json').version"
+          done
+          # Ubuntu 24.04 blocks the user namespaces Chrome's sandbox needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Check hw/arcadebit and pxt.json dependencies
+        run: |
+          (cd "$GAME/hw/arcadebit" && sha256sum -c "$TOOLS/hw-arcadebit.sha256")
+          node -e '
+            const j = JSON.parse(require("fs").readFileSync(process.argv[1] + "/pxt.json", "utf8"))
+            const want = { "hw---arcadebit": "file:hw/arcadebit", "radio": "*", "device": "*" }
+            const got = j.dependencies || {}
+            const ok = Object.keys(want).length == Object.keys(got).length && Object.keys(want).every(k => got[k] === want[k])
+            if (!ok) { console.log("::error::pxt.json dependencies must be exactly " + JSON.stringify(want) + ", got " + JSON.stringify(got)); process.exit(1) }
+            console.log("pxt.json dependencies OK")
+          ' "$GAME"
+
+      - name: Build the hex (pxt build --cloud)
+        id: build
+        run: |
+          cd "$GAME"
+          ln -sfn "$TC/node_modules" node_modules
+          npx pxt install
+          npm run build
+          ls -la *-ARCADEBIT.hex
+
+      - name: Node logic tests
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: |
+          cd "$GAME"
+          shopt -s nullglob
+          tests=(tests/*.js)
+          if [ ${#tests[@]} -eq 0 ]; then
+            echo "::notice::No logic tests (tests/*.js) in this project"
+            exit 0
+          fi
+          fails=0
+          for t in "${tests[@]}"; do
+            echo "::group::$t"
+            node "$t" . "$TC/node_modules/pxt-core/built/web/typescript.js" || fails=$((fails + 1))
+            echo "::endgroup::"
+          done
+          [ $fails -eq 0 ] || { echo "::error::$fails logic test file(s) failed"; exit 1; }
+
+      - name: Simulator run with screenshots
+        id: sim
+        if: ${{ inputs.sim && !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: |
+          [ -e "$GAME/node_modules" ] || ln -sfn "$TC/node_modules" "$GAME/node_modules"
+          SIM="$RUNNER_TEMP/sim"
+          HOOKS=""
+          [ -f "$GAME/tests/sim-hooks.ts" ] && HOOKS="$GAME/tests/sim-hooks.ts"
+          sh "$TOOLS/simbuild.sh" "$GAME" "$SIM" $HOOKS
+          STEPS="$GAME/tests/sim-steps.json"
+          [ -f "$STEPS" ] || { echo "::notice::No tests/sim-steps.json, using the default steps"; STEPS="$TOOLS/default-sim-steps.json"; }
+          mkdir -p "$OUT/pages" "$OUT/screenshots"
+          NODE_PATH="$TC/node_modules" node "$TOOLS/simrun.js" "$SIM/built/debug/binary.js" "$OUT/pages" 1 "$STEPS"
+          cp "$OUT/pages/log.txt" "$OUT/screenshots/sim-log.txt"
+          # crop each page to the 2x game screen (x 90, y 18, 320x240)
+          if command -v magick >/dev/null; then IM="magick"; else IM="convert"; fi
+          command -v $IM >/dev/null || { sudo apt-get -qq update && sudo apt-get -qq install -y imagemagick; IM=convert; }
+          for f in "$OUT/pages"/*.png; do
+            n=$(basename "$f" .png); n=${n%_p0}
+            $IM "$f" -crop 320x240+90+18 +repage "$OUT/screenshots/$n.png"
+          done
+          ls -la "$OUT/screenshots"
+          if grep -q "pageerror" "$OUT/pages/log.txt"; then
+            echo "::error::The game crashed in the simulator (see sim-log.txt)"
+            grep "pageerror" "$OUT/pages/log.txt"
+            exit 1
+          fi
+
+      - name: Upload the hex
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: hex
+          path: game/${{ inputs.project-dir }}/*-ARCADEBIT.hex
+          if-no-files-found: error
+
+      - name: Upload the screenshots
+        if: ${{ !cancelled() && inputs.sim }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            out/screenshots
+            out/pages
+          if-no-files-found: warn

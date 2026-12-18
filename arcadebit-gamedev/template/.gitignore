@@ -1,3 +1,4 @@
 built/
 pxt_modules/
 node_modules
+ci-artifacts/

@@ -1,0 +1,18 @@
+[
+  ["log", "title"],
+  ["wait", 4000],
+  ["shot", 0, "1_title"],
+  ["key", 0, "Space"],
+  ["wait", 800],
+  ["shot", 0, "2_play"],
+  ["hold", 0, "ArrowRight", 700],
+  ["hold", 0, "ArrowUp", 500],
+  ["wait", 300],
+  ["shot", 0, "3_moved"],
+  ["log", "waiting for the 30 s round to end"],
+  ["wait", 30000],
+  ["shot", 0, "4_results"],
+  ["key", 0, "Space"],
+  ["wait", 800],
+  ["shot", 0, "5_title_again"]
+]

@@ -1,0 +1,12 @@
+# Builds the hex and runs the tests on GitHub Actions on every push
+# (the shared workflow lives in Atwh-Builds/arcadebit-gamedev-skill).
+# Results: Actions tab, or on a Pi: gh run watch && gh run download -D ci-artifacts
+name: Build and test
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  arcadebit:
+    uses: Atwh-Builds/arcadebit-gamedev-skill/.github/workflows/arcadebit-build.yml@main
