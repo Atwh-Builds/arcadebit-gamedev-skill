@@ -115,7 +115,8 @@ jobs:
           ln -sfn "$TC/node_modules" node_modules
           npx pxt install
           npm run build
-          ls -la *-ARCADEBIT.hex
+          mkdir -p "$OUT/hex" && cp *-ARCADEBIT.hex "$OUT/hex/"
+          ls -la "$OUT/hex"
 
       - name: Node logic tests
         if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
@@ -168,7 +169,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hex
-          path: game/${{ inputs.project-dir }}/*-ARCADEBIT.hex
+          path: out/hex/*-ARCADEBIT.hex
           if-no-files-found: error
 
       - name: Upload the screenshots
