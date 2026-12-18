@@ -1,0 +1,3 @@
+arcadebit-gamedev/template/hw/** -text
+*.zip binary
+*.sh text eol=lf

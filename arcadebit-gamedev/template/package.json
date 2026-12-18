@@ -1,0 +1,8 @@
+{
+  "name": "arcadebit-starter",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "pxt build --cloud && node -e \"require('fs').copyFileSync('built/binary.hex','Starter-ARCADEBIT.hex')\" && echo Built Starter-ARCADEBIT.hex"
+  }
+}

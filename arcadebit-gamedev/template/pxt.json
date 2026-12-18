@@ -1,0 +1,39 @@
+{
+    "name": "Starter",
+    "version": "1.0.0",
+    "description": "ARCADE:BIT starter game",
+    "dependencies": {
+        "hw---arcadebit": "file:hw/arcadebit",
+        "radio": "*",
+        "device": "*"
+    },
+    "files": [
+        "leds.ts",
+        "art.ts",
+        "sfx.ts",
+        "game.ts",
+        "main.ts"
+    ],
+    "supportedTargets": [
+        "arcade"
+    ],
+    "preferredEditor": "tsprj",
+    "palette": [
+        "#000000",
+        "#f4f4f4",
+        "#e5383b",
+        "#3a7bff",
+        "#ffd43b",
+        "#35d05a",
+        "#101214",
+        "#ff8c1a",
+        "#4a0c10",
+        "#4b535d",
+        "#a7b0ba",
+        "#2b3038",
+        "#181b20",
+        "#9dff7a",
+        "#0c2416",
+        "#000000"
+    ]
+}
