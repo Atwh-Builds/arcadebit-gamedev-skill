@@ -88,6 +88,8 @@ jobs:
             npm install --no-audit --no-fund \
               pxt@$PXT_VERSION pxt-core@$PXT_CORE_VERSION pxt-arcade@$PXT_ARCADE_VERSION puppeteer@$PUPPETEER_VERSION
           fi
+          # the pxt launcher finds its target through this file (what `pxt target arcade` writes)
+          echo '{ "targetdir": "pxt-arcade" }' > node_modules/pxtcli.json
           for p in pxt pxt-core pxt-arcade puppeteer; do
             node -p "'$p ' + require('./node_modules/$p/package.json').version"
           done
