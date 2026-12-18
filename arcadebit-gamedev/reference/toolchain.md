@@ -20,6 +20,27 @@
   * diff the hw folder and `pxt.json` against the template first;
   * if you really need new C++, the options are a local build (`pxt build --local`, needs Docker and the ARM toolchain; untested here) or asking upstream.
 
+## Small machines (a 1 GB Raspberry Pi): build on GitHub Actions
+
+Installing the toolchain froze a 1 GB Pi 5 twice. On such a machine, **don't install pxt, pxt-core, pxt-arcade, puppeteer or Chromium**. Every game repo instead calls the shared workflow `.github/workflows/arcadebit-build.yml` of `Atwh-Builds/arcadebit-gamedev-skill`; the template already has the caller (`template/.github/workflows/build.yml`).
+
+* On every push it:
+  * installs the pinned toolchain (cached);
+  * checks `hw/arcadebit` against the sha256 file and the `pxt.json` dependencies;
+  * runs `npx pxt install` and `npm run build` (cloud compile);
+  * runs `tests/*.js` as `node tests/x.js <game dir> <typescript.js>`;
+  * makes a simulator build (adding `tests/sim-hooks.ts` if present), runs `tests/sim-steps.json` (or `tools/default-sim-steps.json`) and crops the screenshots to the game screen.
+* Artifacts: `hex` (the `*-ARCADEBIT.hex`) and `screenshots` (`screenshots/` cropped, `pages/` full pages, the sim log).
+* Inputs: `project-dir` (sub-folder of a two-program project), `skill-ref`, `sim`.
+* On the Pi, only edit, git and gh:
+  ```sh
+  git push
+  gh run watch <run id> --exit-status
+  gh run download <run id> -D ci-artifacts     # ci-artifacts/ is in .gitignore
+  ```
+  Then look at every PNG in `ci-artifacts/screenshots/screenshots/`.
+* Proven on 18 Dec 2026 with the untouched template (`Atwh-Builds/arcadebit-starter`): the cloud compiler served the cached C++ build to GitHub's runner, about 2 minutes per run.
+
 ## Set up (Raspberry Pi OS / Linux; Windows works the same with Node)
 
 ```sh
@@ -27,6 +48,9 @@
 mkdir -p ~/arcadebit-toolchain && cd ~/arcadebit-toolchain
 npm init -y
 npm install pxt@0.5.1 pxt-core@13.2.1 pxt-arcade@4.2.1
+# the pxt launcher finds its target through this file (what `pxt target arcade` writes);
+# without it: "Cannot find node_modules/pxtcli.json nor pxtarget.json"
+echo '{ "targetdir": "pxt-arcade" }' > node_modules/pxtcli.json
 # optional, for simulator tests: puppeteer, with the system Chromium
 PUPPETEER_SKIP_DOWNLOAD=1 npm install puppeteer@23.11.1
 sudo apt install chromium-browser     # or chromium

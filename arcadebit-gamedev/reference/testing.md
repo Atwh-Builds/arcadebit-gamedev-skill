@@ -2,6 +2,11 @@
 
 Test at three levels before handing a game over. Report honestly which levels ran; hardware is often not available.
 
+On a small machine all of this runs on GitHub Actions (see `toolchain.md`). Follow its file conventions:
+* logic tests are `tests/*.js`, called as `node tests/x.js <game dir> <typescript.js>`;
+* sim key presses go in `tests/sim-steps.json`;
+* sim-only test hooks go in `tests/sim-hooks.ts`.
+
 ## 1. Logic tests in Node (fast, thousands of cases)
 
 * Put game rules and maths in **pure namespaces with no drawing**, like `rules.ts`, `sig.ts` or `nav.ts`.

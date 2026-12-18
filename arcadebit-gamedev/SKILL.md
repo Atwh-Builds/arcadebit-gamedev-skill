@@ -21,6 +21,7 @@ This skill holds everything learned building eleven projects for this user. Read
 
 1. Copy `template/` to a new folder `ArcadeBit_<GameName>/`. It is a working mini game showing every pattern: modes, a persistent canvas, button events, LEDs, sounds and saved best scores.
 2. Link the toolchain's `node_modules`, check the hardware package with `sha256sum -c tools/hw-arcadebit.sha256` (run inside `hw/arcadebit`), then `npx pxt install` and `npm run build`. Build the untouched template once first, to prove the setup works.
+   **On a small machine (1 GB Pi), don't install the toolchain:** push and let the template's GitHub Actions workflow build and test, then `gh run watch` and `gh run download` (see `toolchain.md`).
 3. Rename it in `package.json` (hex name) and in `pxt.json` (name, description, files). Then write the game in its own files.
 4. **Never change `hw/arcadebit/` or the `pxt.json` dependencies**, and never add packages that contain C++. The cloud compiler only serves C++ builds it has already made (see `toolchain.md`). Everything the hardware offers is already in the template's package:
    * the screen and buttons;
@@ -76,4 +77,6 @@ tools/       hw-arcadebit.sha256   checksums of the exact hardware package (keep
              simbuild.sh + simstub.ts   make a simulator build of a game (stubs the C++ drivers)
              simrun.js             headless simulator runner: key presses, screenshots, multi-device radio relay
              vmtest_example.js     Node harness for testing pure-logic .ts files
+             default-sim-steps.json   key presses for CI sim runs when a game has no tests/sim-steps.json
+.github/workflows/arcadebit-build.yml (repo root, not in the zip)   shared CI build + test workflow; template/.github/workflows/build.yml calls it
 ```
